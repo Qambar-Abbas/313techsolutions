@@ -2022,6 +2022,14 @@
                     class="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 focus:outline-none focus:border-cyan-400 transition-colors resize-none"></textarea>
                 </div>
 
+                <!-- Stealth Anti-Bot Traps (Clipped outside viewport, zero user footprint) -->
+                <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;" tabindex="-1">
+                  <label for="b_company_url">Company Profile</label>
+                  <input id="b_company_url" name="b_company_url" type="text" tabindex="-1" autocomplete="off" value="" />
+                  <label for="website_url">Official Website</label>
+                  <input id="website_url" name="website_url" type="text" tabindex="-1" autocomplete="off" value="" />
+                </div>
+
                 <!-- Form Live Feedback Container -->
                 <div id="services-form-feedback" class="hidden text-sm p-4 rounded-xl font-mono" role="status" aria-live="polite"></div>
 
@@ -2038,7 +2046,7 @@
                 </button>
 
                 <p class="text-[11px] text-white/40 text-center font-mono">
-                  Guaranteed confidentiality. Binding mutual Non-Disclosure Agreement (NDA) provided on request.
+                  Zero-Spam Protected &bull; Guaranteed confidentiality &amp; mutual NDA provided on request.
                 </p>
               </form>
             </div>
@@ -2194,66 +2202,14 @@
         });
       });
 
-      // Contact Form Submission Handler (EmailJS + Fallback)
-      const form = document.getElementById('services-enquiry-form');
-      const submitBtn = document.getElementById('services-submit-btn');
-      const feedback = document.getElementById('services-form-feedback');
-
-      if (form) {
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-
-          // Native form validation check
-          if (!form.checkValidity()) {
-            form.reportValidity();
-            return;
-          }
-
-          submitBtn.disabled = true;
-          submitBtn.classList.add('opacity-50');
-
-          const serviceVal = form.service ? form.service.value : 'General Inquiry';
-          const budgetVal = form.budget ? form.budget.value : 'Open for discussion';
-          const companyVal = form.company && form.company.value.trim() ? form.company.value.trim() : 'N/A';
-
-          const templateParams = {
-            // Compatibility with EmailJS templates
-            from_name: form.name.value,
-            from_email: form.email.value,
-            from_phone: 'Not provided',
-            subject: `${serviceVal} (${budgetVal})`,
-            message: form.message.value,
-
-            // Structured parameters for enriched templates
-            name: form.name.value,
-            email: form.email.value,
-            service: serviceVal,
-            budget: budgetVal,
-            company: companyVal
-          };
-
-          if (typeof emailjs !== 'undefined') {
-            emailjs.send('service_000x4n8', 'template_9iyfnwb', templateParams)
-              .then(function () {
-                feedback.className = 'text-sm p-4 rounded-xl font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 block';
-                feedback.innerText = 'Transmission received. An engineering director will review your brief and reach out within 2 hours.';
-                form.reset();
-              })
-              .catch(function (err) {
-                feedback.className = 'text-sm p-4 rounded-xl font-mono bg-red-500/10 border border-red-500/30 text-red-400 block';
-                feedback.innerText = 'Direct transmission notice: Please email your brief directly to sales@313techsolutions.com';
-              })
-              .finally(function () {
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-50');
-              });
-          } else {
-            feedback.className = 'text-sm p-4 rounded-xl font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 block';
-            feedback.innerText = 'Thank you for your submission. An engineering director will contact you within 2 hours.';
-            submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-50');
-            form.reset();
-          }
+      // Contact Form Submission Handler (EmailJS + Invisible Anti-Bot Security)
+      if (typeof window.initProtectedContactForm === 'function') {
+        window.initProtectedContactForm({
+          formId: 'services-enquiry-form',
+          feedbackId: 'services-form-feedback',
+          submitBtnId: 'services-submit-btn',
+          successMessage: 'Transmission received. An engineering director will review your brief and reach out within 2 hours.',
+          errorMessage: 'Direct transmission notice: Please email your brief directly to sales@313techsolutions.com'
         });
       }
     });

@@ -1384,4 +1384,175 @@
   }
 
   initSiteLoader();
+
+  // ============================================================================
+  // 14. Invisible Anti-Bot Form Protection & EmailJS Dispatcher (Vida-style)
+  // ============================================================================
+  function isGibberishText(text) {
+    if (!text) return false;
+    // Exclude URLs so valid domains/https links in project briefs aren't misclassified
+    const sanitized = String(text).replace(/https?:\/\/\S+/gi, ' ');
+    if (/[bcdfghjklmnpqrstvwxz]{5,}/i.test(sanitized)) return true;
+
+    const words = sanitized.trim().split(/\s+/);
+    for (let i = 0; i < words.length; i++) {
+      const clean = words[i].replace(/[^a-zA-Z]/g, '').toLowerCase();
+      if (clean.length >= 5 && !/[aeiouy]/.test(clean)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function showFormFeedback(el, type, message) {
+    if (!el) return;
+    if (type === 'success') {
+      el.className = 'text-sm p-4 rounded-xl font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 block';
+    } else if (type === 'warning') {
+      el.className = 'text-sm p-4 rounded-xl font-mono bg-amber-500/10 border border-amber-500/30 text-amber-300 block';
+    } else {
+      el.className = 'text-sm p-4 rounded-xl font-mono bg-red-500/10 border border-red-500/30 text-red-400 block';
+    }
+    el.innerText = message;
+  }
+
+  window.initProtectedContactForm = function initProtectedContactForm(options) {
+    const form = document.getElementById(options.formId);
+    if (!form || form.dataset.antiBotBound === 'true') return;
+    form.dataset.antiBotBound = 'true';
+
+    const feedback = document.getElementById(options.feedbackId);
+    const submitBtn = document.getElementById(options.submitBtnId);
+
+    // Behavioral Telemetry & Session Fill-Time Tracking
+    let formLoadedAt = Date.now();
+    const telemetry = {
+      keystrokes: 0,
+      pointerEvents: 0,
+      isWebdriver: typeof navigator !== 'undefined' ? Boolean(navigator.webdriver) : false,
+    };
+
+    const recordKeystroke = () => {
+      telemetry.keystrokes += 1;
+    };
+    const recordPointer = () => {
+      telemetry.pointerEvents += 1;
+    };
+
+    form.addEventListener('input', recordKeystroke);
+    form.addEventListener('keydown', recordKeystroke);
+    form.addEventListener('pointerdown', recordPointer);
+    form.addEventListener('touchstart', recordPointer, { passive: true });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      // 1. Stealth Multi-Honeypot Check (drop bot submissions silently)
+      const hpCompany = form.b_company_url ? form.b_company_url.value.trim() : '';
+      const hpWebsiteUrl = form.website_url ? form.website_url.value.trim() : '';
+      const hpWebsite = form.website ? form.website.value.trim() : '';
+      if (hpCompany || hpWebsiteUrl || hpWebsite) {
+        showFormFeedback(feedback, 'success', options.successMessage);
+        form.reset();
+        return;
+      }
+
+      // 2. Automated Webdriver Check (Selenium / Puppeteer / Playwright)
+      if (telemetry.isWebdriver) {
+        showFormFeedback(feedback, 'success', options.successMessage);
+        form.reset();
+        return;
+      }
+
+      // 3. Headless Script Injection Check (no human input or pointer activity)
+      if (telemetry.keystrokes === 0 && telemetry.pointerEvents === 0) {
+        showFormFeedback(feedback, 'warning', 'Interactive verification failed. Please complete the form manually and click Submit.');
+        return;
+      }
+
+      // 4. Minimum Fill-Time Protection (humans take >= 3s to fill multi-field briefs)
+      const elapsedMs = Date.now() - formLoadedAt;
+      if (elapsedMs < 3000) {
+        showFormFeedback(feedback, 'warning', 'Submission occurred too quickly. Please take a moment to review your brief and resubmit.');
+        return;
+      }
+
+      // 5. Standard Field & Validity Checks
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+
+      const nameVal = form.name ? form.name.value.trim() : '';
+      const emailVal = form.email ? form.email.value.trim() : '';
+      const serviceVal = form.service ? form.service.value : 'General Inquiry';
+      const budgetVal = form.budget ? form.budget.value : 'Open for discussion';
+      const companyVal = form.company && form.company.value.trim() ? form.company.value.trim() : 'N/A';
+      const messageVal = form.message ? form.message.value.trim() : '';
+
+      if (!nameVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal) || !messageVal) {
+        showFormFeedback(feedback, 'error', 'Please fill in your name, a valid corporate email, and your project brief.');
+        return;
+      }
+
+      // 6. Gibberish & Markov Cluster Spam Filter (drop random-string bot spam silently)
+      if (
+        isGibberishText(nameVal) ||
+        (companyVal !== 'N/A' && isGibberishText(companyVal)) ||
+        isGibberishText(messageVal)
+      ) {
+        showFormFeedback(feedback, 'success', options.successMessage);
+        form.reset();
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-50');
+      }
+
+      const templateParams = {
+        from_name: nameVal,
+        from_email: emailVal,
+        from_phone: 'Not provided',
+        subject: `${serviceVal} (${budgetVal})`,
+        message: messageVal,
+        name: nameVal,
+        email: emailVal,
+        service: serviceVal,
+        budget: budgetVal,
+        company: companyVal,
+      };
+
+      const resetSecuritySession = () => {
+        formLoadedAt = Date.now();
+        telemetry.keystrokes = 0;
+        telemetry.pointerEvents = 0;
+      };
+
+      if (typeof emailjs !== 'undefined') {
+        emailjs.send('service_000x4n8', 'template_9iyfnwb', templateParams)
+          .then(function () {
+            showFormFeedback(feedback, 'success', options.successMessage);
+            form.reset();
+            resetSecuritySession();
+          })
+          .catch(function () {
+            showFormFeedback(feedback, 'error', options.errorMessage);
+          })
+          .finally(function () {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.classList.remove('opacity-50');
+            }
+          });
+      } else {
+        showFormFeedback(feedback, 'error', options.errorMessage);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-50');
+        }
+      }
+    });
+  };
 })();
